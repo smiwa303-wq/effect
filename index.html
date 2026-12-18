@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>サンプルサイズ設計シミュレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22272c);--ink:light-dark(#111416,#eef1f3);--sub:light-dark(#4a535b,#a9b3bb);--line:light-dark(#b9c2c9,#3a4249);--red:#e8251a;--alt:light-dark(#c1352e,#ff6b5e);--null:light-dark(#2f63b0,#7aa7ee);--card:light-dark(#ffffff,#1c2024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Inter Tight","Noto Sans JP",sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--panel);padding:20px 16px 14px}
+header .in,main{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0 0 6px}
+header p{margin:0;color:var(--sub);font-size:15px}
+.tabs{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 18px;border:2px solid var(--ink);background:transparent;border-radius:6px;cursor:pointer;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header><div class="in">
+<h1>サンプルサイズ設計シミュレーター</h1>
+<p>効果量とサンプルサイズを動かすと、標本分布・棄却域・検出力がその場で変わります。</p>
+<div class="tabs" role="tablist">
+<button id="tab-r" role="tab" aria-selected="true">相関係数 r</button>
+<button id="tab-d" role="tab" aria-selected="false">2群の平均差 d</button>
+</div>
+</div></header>
+
+<style>
+main{padding:18px 16px 40px;display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.ctrl{background:var(--panel);border-radius:8px;padding:16px;display:grid;gap:16px;align-content:start}
+.ctrl label{font-weight:600;font-size:15px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ctrl input[type=number]{width:96px;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:var(--card);text-align:right}
+.ctrl input[type=range]{width:100%;height:44px;accent-color:var(--red)}
+.ctrl select{font-size:16px;padding:8px;border:1px solid var(--line);border-radius:5px;background:var(--card);min-height:44px}
+.hint{font-size:13px;color:var(--sub);margin:2px 0 0}
+.pre{display:flex;gap:6px;flex-wrap:wrap}
+.pre button,.btn{min-height:44px;padding:0 12px;border:1px solid var(--ink);background:var(--card);border-radius:5px;cursor:pointer;font-size:14px}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.out{display:grid;gap:16px;align-content:start}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.read{grid-template-columns:minmax(0,1fr)}}
+.read div{border-top:3px solid var(--ink);padding-top:6px}
+.read .big{border-color:var(--red)}
+.read b{display:block;font-size:13px;color:var(--sub);font-weight:500}
+.read .num{font-size:clamp(28px,4vw,44px);font-weight:700;line-height:1.1}
+.read .big .num{color:var(--alt)}
+.read small{font-size:13px;color:var(--sub)}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 10px 4px}
+figcaption{font-size:14px;color:var(--sub);padding:2px 4px 6px}
+svg{display:block;width:100%}
+svg text{font-family:"Noto Sans JP",sans-serif;fill:var(--ink)}
+.note{font-size:13px;color:var(--sub);line-height:1.6}
+</style>
+<main>
+<section class="ctrl" aria-label="設定">
+  <div>
+    <label for="es"><span id="esLab">母相関 ρ（効果量）</span><input type="number" id="esNum" step="0.01" min="0" max="0.95" value="0.20" aria-label="効果量の値"></label>
+    <input type="range" id="es" min="0" max="0.95" step="0.01" value="0.20">
+    <div class="pre" id="presets"></div>
+  </div>
+  <div>
+    <label for="n"><span id="nLab">サンプルサイズ N</span><input type="number" id="nNum" step="1" min="5" max="3000" value="20" aria-label="サンプルサイズの値"></label>
+    <input type="range" id="n" min="5" max="500" step="1" value="20">
+    <p class="hint" id="nHint"></p>
+  </div>
+  <div class="row2">
+    <div><label for="alpha">有意水準 α</label>
+      <select id="alpha"><option value="0.05">.05</option><option value="0.01">.01</option><option value="0.10">.10</option></select></div>
+    <div><label for="target">目標の検出力</label>
+      <select id="target"><option value="0.8">80%</option><option value="0.9">90%</option><option value="0.95">95%</option></select></div>
+  </div>
+  <div class="row2">
+    <button class="btn" id="play">▶ N を動かす</button>
+    <button class="btn main" id="useReq">必要 N にする</button>
+  </div>
+  <p class="note">両側検定。相関は二変量正規分布のもとでの r の厳密な分布、d は等分散・各群同数の t 検定（非心 t 分布）から計算しています。</p>
+</section>
+
+<section class="out">
+  <div class="read">
+    <div class="big"><b>検出力（検定力）</b><span class="num" id="pw">–</span><br><small id="pwSub"></small></div>
+    <div><b>有意になる範囲</b><span class="num" id="crit">–</span><br><small id="critSub"></small></div>
+    <div><b id="reqLab">目標に必要な N</b><span class="num" id="req">–</span><br><small id="reqSub"></small></div>
+  </div>
+  <figure>
+    <figcaption id="cap1">標本分布：青＝効果なし（帰無仮説）、赤＝設定した効果量。点線の外側が「有意」。濃い赤の面積が検出力。</figcaption>
+    <svg id="dist" height="340" role="img" aria-label="帰無仮説と対立仮説の標本分布"></svg>
+  </figure>
+  <figure>
+    <figcaption>検出力曲線：サンプルサイズを増やすと検出力がどう上がるか（点が現在の設定）</figcaption>
+    <svg id="curve" height="230" role="img" aria-label="サンプルサイズと検出力の関係"></svg>
+  </figure>
+</section>
+</main>
+
+<script>
+{
+/* ---------- 数学 ---------- */
+const LC=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+function lgam(x){if(x<0.5)return Math.log(Math.PI/Math.sin(Math.PI*x))-lgam(1-x);x-=1;let a=LC[0];const t=x+7.5;for(let i=1;i<9;i++)a+=LC[i]/(x+i);return 0.5*Math.log(2*Math.PI)+(x+0.5)*Math.log(t)-t+Math.log(a);}
+function betacf(x,a,b){let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;if(Math.abs(d)<1e-300)d=1e-300;d=1/d;let h=d;for(let m=1;m<=300;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+aa/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;h*=d*c;aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<1e-300)d=1e-300;c=1+aa/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-12)break;}return h;}
+function ibeta(x,a,b){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log(1-x));return x<(a+1)/(a+b+2)?bt*betacf(x,a,b)/a:1-bt*betacf(1-x,b,a)/b;}
+function tcdf(t,df){const p=0.5*ibeta(df/(df+t*t),df/2,0.5);return t>0?1-p:p;}
+function tinv(p,df){let lo=0,hi=1000;for(let i=0;i<100;i++){const m=(lo+hi)/2;tcdf(m,df)<p?lo=m:hi=m;}return (lo+hi)/2;}
+function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z);const r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?r:2-r;}
+const Phi=z=>0.5*erfc(-z/Math.SQRT2);
+const phi=z=>Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);
+function hyp(a,b,c,z){let s=1,t=1;for(let k=0;k<4000;k++){t*=(a+k)*(b+k)/((c+k)*(k+1))*z;s+=t;if(t<1e-13*s)break;}return s;}
+
+/* 相関：r の厳密分布（グリッド上で正規化） */
+function rDist(rho,n,G){const h=2/G,xs=new Float64Array(G),lf=new Float64Array(G);let mx=-Infinity;
+  const k1=(n-1)/2*Math.log(1-rho*rho);
+  for(let i=0;i<G;i++){const r=-1+(i+0.5)*h;xs[i]=r;
+    let v=k1+(n-4)/2*Math.log(1-r*r);
+    if(rho!==0)v+=-(n-1.5)*Math.log(1-rho*r)+Math.log(hyp(0.5,0.5,n-0.5,(1+rho*r)/2));
+    lf[i]=v;if(v>mx)mx=v;}
+  let s=0;const ys=new Float64Array(G);for(let i=0;i<G;i++){ys[i]=Math.exp(lf[i]-mx);s+=ys[i]*h;}
+  for(let i=0;i<G;i++)ys[i]/=s;return {xs,ys,h};}
+function rCrit(n,a){const t=tinv(1-a/2,n-2);return t/Math.sqrt(t*t+n-2);}
+function tailMass(D,c){let p=0;const h=D.h;for(let i=0;i<D.xs.length;i++){const l=D.xs[i]-h/2,u=l+h;let w=0;
+  if(u>c)w+=(u-Math.max(l,c));if(l<-c)w+=(Math.min(u,-c)-l);if(w>0)p+=D.ys[i]*w;}return Math.min(1,p);}
+function powerR(rho,n,a,G=1200){if(n<5)return NaN;return tailMass(rDist(rho,n,G),rCrit(n,a));}
+
+/* d：非心 t（S=√(V/df) で積分） */
+function sGrid(df){const M=500,smax=1+10/Math.sqrt(2*df)+(df<12?2.5:0),h=smax/M,s=[],w=[];let tot=0;
+  for(let j=0;j<M;j++){const x=(j+0.5)*h,v=df*x*x;
+    const lp=Math.log(2*df*x)+(df/2-1)*Math.log(v)-v/2-(df/2)*Math.LN2-lgam(df/2);
+    const ww=Math.exp(lp)*h;s.push(x);w.push(ww);tot+=ww;}
+  for(let j=0;j<M;j++)w[j]/=tot;return {s,w};}
+function powerD(d,n,a){const df=2*n-2,c=tinv(1-a/2,df),dl=d*Math.sqrt(n/2),g=sGrid(df);let p=0;
+  for(let j=0;j<g.s.length;j++){const s=g.s[j];p+=g.w[j]*((1-Phi(c*s-dl))+Phi(-c*s-dl));}return Math.min(1,p);}
+function dDensity(d,n,xs){const df=2*n-2,dl=d*Math.sqrt(n/2),g=sGrid(df),k=Math.sqrt(n/2);
+  return xs.map(x=>{const t=x*k;let f=0;for(let j=0;j<g.s.length;j++){const s=g.s[j];f+=g.w[j]*s*phi(t*s-dl);}return f*k;});}
+
+/* ---------- 状態 ---------- */
+const $=i=>document.getElementById(i);
+const CFG={
+  r:{esLab:"母相関 ρ（効果量）",esMax:0.95,esDef:0.2,nLab:"サンプルサイズ N",nMin:5,nMax:500,nAbs:3000,nDef:20,
+     pre:[["小 .10",0.1],["中 .30",0.3],["大 .50",0.5]],hint:()=>"相関を求める人数",reqLab:"目標に必要な N"},
+  d:{esLab:"効果量 d",esMax:2.5,esDef:0.5,nLab:"1群あたりの n",nMin:3,nMax:300,nAbs:3000,nDef:20,
+     pre:[["小 .20",0.2],["中 .50",0.5],["大 .80",0.8]],hint:n=>`2群の合計 N = ${2*n}`,reqLab:"目標に必要な n（1群）"}};
+let mode="r";
+const store={r:{es:0.2,n:20},d:{es:0.5,n:20}};
+function powerOf(es,n,a){return mode==="r"?powerR(es,n,a):powerD(es,n,a);}
+function reqN(es,a,tg){const C=CFG[mode];if(es<=0)return null;let lo=C.nMin,hi=C.nMin;
+  if(powerOf(es,lo,a)>=tg)return lo;
+  while(powerOf(es,hi,a)<tg){lo=hi;hi*=2;if(hi>200000)return null;}
+  while(hi-lo>1){const m=Math.floor((lo+hi)/2);powerOf(es,m,a)>=tg?hi=m:lo=m;}return hi;}
+
+function setMode(m){mode=m;const C=CFG[m];
+  $("tab-r").setAttribute("aria-selected",m==="r");$("tab-d").setAttribute("aria-selected",m==="d");
+  $("esLab").textContent=C.esLab;$("nLab").textContent=C.nLab;$("reqLab").textContent=C.reqLab;
+  $("es").max=C.esMax;$("esNum").max=C.esMax;$("n").min=C.nMin;$("n").max=C.nMax;$("nNum").min=C.nMin;$("nNum").max=C.nAbs;
+  $("presets").innerHTML=C.pre.map(([l,v])=>`<button data-v="${v}">${l}</button>`).join("");
+  $("es").value=$("esNum").value=store[m].es.toFixed(2);$("n").value=$("nNum").value=store[m].n;
+  try{localStorage.setItem("ssd-mode",m)}catch(e){}
+  update();}
+
+/* ---------- 描画 ---------- */
+const NS="http://www.w3.org/2000/svg";
+const fmt=v=>(v<0?"−":"")+Math.abs(v).toFixed(2).replace(/^0/,"");
+const fmtAx=v=>(v<0?"−":"")+Math.abs(v).toFixed(1);
+function poly(pts){return pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");}
+let last=null;
+function drawDist(){if(!last)return;const svg=$("dist"),W=svg.clientWidth||600,H=340,m={l:48,r:12,t:30,b:42};
+  const {xs,y0,y1,crit,xmin,xmax,xlab}=last;
+  const ymax=Math.max(...y0,...y1)*1.12;
+  const X=x=>m.l+(x-xmin)/(xmax-xmin)*(W-m.l-m.r),Y=y=>H-m.b-y/ymax*(H-m.t-m.b);
+  const line=ys=>poly(xs.map((x,i)=>[X(x),Y(ys[i])]));
+  const area=(ys,f)=>{const p=[];xs.forEach((x,i)=>{if(f(x))p.push([X(x),Y(ys[i])]);});return p;};
+  const fillPts=p=>p.length?poly([[p[0][0],Y(0)],...p,[p[p.length-1][0],Y(0)]]):"";
+  let g="";
+  // grid + axis
+  const step=(xmax-xmin)>2.5?0.5:0.2;
+  for(let v=Math.ceil(xmin/step)*step;v<=xmax+1e-9;v+=step){g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--line)" stroke-width="0.6"/><text x="${X(v)}" y="${H-m.b+17}" font-size="12" text-anchor="middle">${fmtAx(Math.round(v*10)/10)}</text>`;}
+  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)"/>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="13" text-anchor="middle">${xlab}</text>`;
+  g+=`<text transform="translate(14,${(m.t+H-m.b)/2}) rotate(-90)" font-size="13" text-anchor="middle">確率密度</text>`;
+  g+=`<polygon points="${fillPts(area(y0,()=>true))}" fill="var(--null)" opacity="0.16"/>`;
+  g+=`<polygon points="${fillPts(area(y1,()=>true))}" fill="var(--alt)" opacity="0.10"/>`;
+  g+=`<polygon points="${fillPts(area(y1,x=>x>=crit))}" fill="var(--alt)" opacity="0.55"/>`;
+  g+=`<polygon points="${fillPts(area(y1,x=>x<=-crit))}" fill="var(--alt)" opacity="0.55"/>`;
+  g+=`<polyline points="${line(y0)}" fill="none" stroke="var(--null)" stroke-width="2.2"/>`;
+  g+=`<polyline points="${line(y1)}" fill="none" stroke="var(--alt)" stroke-width="2.2"/>`;
+  for(const c of [-crit,crit]){if(c>xmin&&c<xmax)g+=`<line x1="${X(c)}" x2="${X(c)}" y1="${m.t-8}" y2="${Y(0)}" stroke="var(--ink)" stroke-dasharray="5 4" stroke-width="1.2"/>`;}
+  g+=`<text x="${Math.min(X(crit)+4,W-m.r-60)}" y="${m.t-12}" font-size="12">${fmt(crit)}</text>`;
+  g+=`<text x="${Math.max(X(-crit)-4,m.l+50)}" y="${m.t-12}" font-size="12" text-anchor="end">${fmt(-crit)}</text>`;
+  // labels at peaks
+  const pk=ys=>{let k=0;ys.forEach((v,i)=>{if(v>ys[k])k=i});return k;};
+  const k0=pk(y0),k1=pk(y1);
+  const same=Math.abs(xs[k0]-xs[k1])<(xmax-xmin)*0.12;
+  g+=`<text x="${X(xs[k0])-(same?0:0)}" y="${Y(y0[k0])-8}" font-size="13" font-weight="700" text-anchor="${same?'end':'middle'}" style="fill:var(--null)">効果なし</text>`;
+  if(last.es>0)g+=`<text x="${X(xs[k1])}" y="${Y(y1[k1])-8}" font-size="13" font-weight="700" text-anchor="${same?'start':'middle'}" style="fill:var(--alt)">${last.esName}</text>`;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.innerHTML=g;}
+
+let curveData=null;
+function drawCurve(){if(!curveData)return;const svg=$("curve"),W=svg.clientWidth||600,H=230,m={l:48,r:16,t:14,b:42};
+  const {ns,ps,cur,curP,tg,nmax,xlab}=curveData;
+  const X=n=>m.l+(n-ns[0])/(nmax-ns[0])*(W-m.l-m.r),Y=p=>H-m.b-p*(H-m.t-m.b);
+  let g="";
+  for(const p of [0,0.2,0.4,0.6,0.8,1]){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(p)}" y2="${Y(p)}" stroke="var(--line)" stroke-width="0.6"/><text x="${m.l-6}" y="${Y(p)+4}" font-size="12" text-anchor="end">${p*100}%</text>`;}
+  const tk=niceTicks(ns[0],nmax);tk.forEach(v=>{g+=`<text x="${X(v)}" y="${H-m.b+17}" font-size="12" text-anchor="middle">${v}</text>`;});
+  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(tg)}" y2="${Y(tg)}" stroke="var(--red)" stroke-dasharray="6 4" stroke-width="1.2"/>`;
+  g+=`<text x="${W-m.r}" y="${Y(tg)-5}" font-size="12" text-anchor="end" style="fill:var(--red)">目標 ${Math.round(tg*100)}%</text>`;
+  g+=`<polyline points="${poly(ns.map((n,i)=>[X(n),Y(ps[i])]))}" fill="none" stroke="var(--alt)" stroke-width="2.4"/>`;
+  if(cur<=nmax){g+=`<line x1="${X(cur)}" x2="${X(cur)}" y1="${Y(0)}" y2="${Y(curP)}" stroke="var(--ink)" stroke-width="1"/><circle cx="${X(cur)}" cy="${Y(curP)}" r="6" fill="var(--alt)" stroke="var(--card)" stroke-width="2"/>`;
+    const right=X(cur)<W*0.7;g+=`<text x="${X(cur)+(right?10:-10)}" y="${Y(curP)+(curP>0.85?16:-8)}" font-size="13" font-weight="700" text-anchor="${right?'start':'end'}">${(curP*100).toFixed(1)}%</text>`;}
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" font-size="13" text-anchor="middle">${xlab}</text>`;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.innerHTML=g;}
+function niceTicks(a,b){const span=b-a,raw=span/5,p=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,5,10].map(k=>k*p).find(s=>s>=raw);const out=[];for(let v=Math.ceil(a/st)*st;v<=b;v+=st)out.push(v);return out;}
+
+/* ---------- 更新 ---------- */
+let curveTimer=null;
+function update(){
+  const es=+$("es").value,n=Math.round(+$("nNum").value),a=+$("alpha").value,tg=+$("target").value;
+  store[mode]={es,n};
+  $("nHint").textContent=CFG[mode].hint(n);
+  let p,crit,xs,y0,y1,xmin,xmax,xlab,esName;
+  if(mode==="r"){
+    const D0=rDist(0,n,1600),D1=es>0?rDist(es,n,1600):D0;crit=rCrit(n,a);p=tailMass(D1,crit);
+    xs=Array.from(D0.xs);y0=Array.from(D0.ys);y1=Array.from(D1.ys);xmin=-1;xmax=1;xlab="標本相関係数 r";esName=`ρ = ${fmt(es)}`;
+    $("crit").textContent=`|r| ≥ ${fmt(crit)}`;$("critSub").textContent=`N = ${n}、α = ${fmt(a)}（両側）`;
+  }else{
+    const df=2*n-2,tc=tinv(1-a/2,df);crit=tc*Math.sqrt(2/n);p=powerD(es,n,a);
+    xmin=-2.5;xmax=Math.max(2.5,es+2.5);const G=500;xs=Array.from({length:G},(_,i)=>xmin+(i+0.5)*(xmax-xmin)/G);
+    y0=dDensity(0,n,xs);y1=es>0?dDensity(es,n,xs):y0.slice();xlab="標本の効果量 d";esName=`d = ${fmt(es)}`;
+    $("crit").textContent=`|d| ≥ ${fmt(crit)}`;$("critSub").textContent=`|t| ≥ ${tc.toFixed(2)}、df = ${df}、α = ${fmt(a)}`;
+  }
+  $("pw").textContent=es>0?(p*100).toFixed(1)+"%":"–";
+  $("pwSub").textContent=es>0?(p>=tg?"目標を満たしています":`目標 ${Math.round(tg*100)}% に届いていません`):`効果量 0 のときは有意になる確率 = α`;
+  last={xs,y0,y1,crit,xmin,xmax,xlab,es,esName};drawDist();
+  clearTimeout(curveTimer);curveTimer=setTimeout(()=>updateCurve(es,n,a,tg,p),playing?0:60);
+}
+let reqCache=null;
+function updateCurve(es,n,a,tg,p){
+  const key=[mode,es,a,tg].join();let rq;
+  if(reqCache&&reqCache.key===key)rq=reqCache.rq;else{rq=reqN(es,a,tg);reqCache={key,rq,ns:null};}
+  $("req").textContent=rq?rq.toLocaleString():"–";
+  $("reqSub").textContent=rq?(mode==="d"?`合計 N = ${(2*rq).toLocaleString()}`:`検出力 ${(powerOf(es,rq,a)*100).toFixed(1)}%`):(es>0?"非常に大きな N が必要":"効果量を 0 より大きく");
+  $("useReq").disabled=!rq||rq>CFG[mode].nAbs;
+  const C=CFG[mode];
+  let nmax=Math.max(C.nMin+20,Math.ceil(Math.max(n*1.3,(rq||0)*1.3,mode==="r"?50:30)));nmax=Math.min(nmax,C.nAbs);
+  if(!(reqCache.ns&&reqCache.nmax===nmax)){const K=60,ns=[],ps=[];
+    for(let i=0;i<=K;i++){const v=Math.round(C.nMin+(nmax-C.nMin)*i/K);if(ns.length&&ns[ns.length-1]===v)continue;ns.push(v);ps.push(es>0?(mode==="r"?powerR(es,v,a,700):powerD(es,v,a)):a);}
+    reqCache.ns=ns;reqCache.ps=ps;reqCache.nmax=nmax;}
+  curveData={ns:reqCache.ns,ps:reqCache.ps,cur:n,curP:es>0?p:a,tg,nmax,xlab:mode==="r"?"サンプルサイズ N":"1群あたりの n"};drawCurve();
+}
+
+/* ---------- イベント ---------- */
+const clampN=v=>Math.max(CFG[mode].nMin,Math.min(CFG[mode].nAbs,Math.round(v)||CFG[mode].nMin));
+$("es").addEventListener("input",()=>{$("esNum").value=(+$("es").value).toFixed(2);update();});
+$("esNum").addEventListener("change",()=>{let v=Math.max(0,Math.min(CFG[mode].esMax,+$("esNum").value||0));$("esNum").value=v.toFixed(2);$("es").value=v;update();});
+$("n").addEventListener("input",()=>{$("nNum").value=$("n").value;update();});
+$("nNum").addEventListener("change",()=>{const v=clampN(+$("nNum").value);$("nNum").value=v;$("n").value=Math.min(v,CFG[mode].nMax);update();});
+$("alpha").addEventListener("change",update);$("target").addEventListener("change",update);
+$("presets").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;$("es").value=b.dataset.v;$("esNum").value=(+b.dataset.v).toFixed(2);update();});
+$("tab-r").addEventListener("click",()=>setMode("r"));$("tab-d").addEventListener("click",()=>setMode("d"));
+$("useReq").addEventListener("click",()=>{const v=parseInt($("req").textContent.replace(/,/g,""));if(!v)return;$("nNum").value=v;$("n").value=Math.min(v,CFG[mode].nMax);update();});
+let playing=false,pt=null;
+$("play").addEventListener("click",()=>{if(playing){stop();return;}playing=true;$("play").textContent="■ 止める";
+  const C=CFG[mode];let v=C.nMin;const top=C.nMax;
+  pt=setInterval(()=>{v+=Math.max(1,Math.round(v*0.04));if(v>top){stop();return;}$("n").value=$("nNum").value=v;update();},90);});
+function stop(){playing=false;clearInterval(pt);$("play").textContent="▶ N を動かす";}
+const ro1=new ResizeObserver(drawDist);ro1.observe($("dist"));
+const ro2=new ResizeObserver(drawCurve);ro2.observe($("curve"));
+let m0="r";try{m0=localStorage.getItem("ssd-mode")||"r"}catch(e){}
+setMode(m0==="d"?"d":"r");
+}
+</script>
+</body>
+</html>
